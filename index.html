@@ -1,6 +1,140 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pelican on a Bicycle — 3D</title>
-<style>html,body{margin:0;height:100%;background:#0b1020;color:#e8f0ff;font:16px system-ui;display:grid;place-items:center}</style>
-</head><body><div>🐦 Pedaling into the horizon…</div></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>鹈鹕骑行 · Pelican on a Bicycle — 3D</title>
+  <meta name="description" content="一只戴着头盔的鹈鹕，骑着单车穿过落日海岸。整个场景由 Three.js 程序化实时生成。" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta property="og:title" content="鹈鹕骑行 · Pelican on a Bicycle" />
+  <meta property="og:description" content="程序化 3D 场景：一只戴头盔的鹈鹕，骑着单车穿过落日海岸。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="./assets/pelican-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Inter:wght@400;500;600&family=Noto+Serif+SC:wght@300;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/addons/": "./vendor/addons/"
+    }
+  }
+  </script>
+</head>
+<body class="is-loading">
+
+  <canvas id="stage" role="img" aria-label="一只戴着头盔、围着围巾的鹈鹕，骑着绿色的自行车，沿着落日海岸的环形小路慢慢骑行。"></canvas>
+  <div class="fx vignette" aria-hidden="true"></div>
+  <div class="fx grain" aria-hidden="true"></div>
+
+  <header class="hud hud-top">
+    <div class="brand">
+      <img class="brand-icon" src="./assets/pelican-icon.svg" alt="" width="46" height="46" onerror="this.style.display='none'" />
+      <div class="brand-text">
+        <h1>鹈鹕骑行</h1>
+        <p>PELICAN ON A BICYCLE</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="badge">procedural · three.js</span>
+      <button id="btn-about" class="icon-btn" aria-label="关于这个场景" title="关于 (I)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4" /><path d="M12 10.6v5.6M12 7.4v.3" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="hud dock" id="dock" aria-label="场景控制">
+    <button id="btn-play" class="icon-btn" aria-label="暂停骑行" aria-pressed="false" title="播放 / 暂停 (空格)">
+      <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 6.4v11.2M14.8 6.4v11.2" /></svg>
+      <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.8 6.2 17.4 12l-8.6 5.8Z" /></svg>
+    </button>
+
+    <div class="sep" aria-hidden="true"></div>
+
+    <div class="control">
+      <label for="speed">速度</label>
+      <input id="speed" type="range" min="0.15" max="2" step="0.01" value="1" aria-label="骑行速度" />
+      <output id="speed-val">1.0×</output>
+    </div>
+
+    <div class="control">
+      <label for="night">光线</label>
+      <input id="night" type="range" min="0" max="1" step="0.01" value="0.14" aria-label="从黄昏到夜晚" />
+      <output id="night-val">黄昏</output>
+    </div>
+
+    <div class="sep" aria-hidden="true"></div>
+
+    <div class="seg" role="group" aria-label="镜头模式">
+      <button data-mode="hero" class="active" aria-pressed="true">主角</button>
+      <button data-mode="chase" aria-pressed="false">跟随</button>
+      <button data-mode="orbit" aria-pressed="false">环岛</button>
+      <button data-mode="cinema" aria-pressed="false">电影</button>
+    </div>
+
+    <div class="sep" aria-hidden="true"></div>
+
+    <div class="dock-actions">
+      <button id="btn-sound" class="icon-btn" aria-label="开启声音" aria-pressed="false" title="声音 (S)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5v5h3l4 3.4V6.1l-4 3.4Z" /><path class="wave" d="M15.2 9.1a4 4 0 0 1 0 5.8M17.8 7a7.4 7.4 0 0 1 0 10" /></svg>
+      </button>
+      <button id="btn-shot" class="icon-btn" aria-label="保存海报图片" title="保存海报 (P)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.6" y="6.4" width="16.8" height="12.4" rx="2.6" /><circle cx="12" cy="12.6" r="3.1" /><path d="M8.4 6.4l1.2-2h4.8l1.2 2" /></svg>
+      </button>
+      <button id="btn-hide" class="icon-btn" aria-label="隐藏界面" title="隐藏界面 (H)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 12s3.1-5.4 8.2-5.4 8.2 5.4 8.2 5.4-3.1 5.4-8.2 5.4S3.8 12 3.8 12Z" /><circle cx="12" cy="12" r="2.5" /></svg>
+      </button>
+    </div>
+  </section>
+
+  <div id="hint" class="hud hint">拖拽环视 · 滚轮缩放 · 双击复位 · 空格暂停 · H 隐藏界面</div>
+  <button id="ui-restore" class="ui-restore" aria-label="显示界面">◐</button>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <div class="loader-inner">
+      <div class="loader-mark" aria-hidden="true">🐦</div>
+      <div class="loader-title">鹈鹕骑行</div>
+      <div class="loader-sub" id="loader-sub">正在给轮胎打气…</div>
+      <div class="loader-bar"><i id="loader-fill"></i></div>
+      <div class="loader-pct" id="loader-pct">0%</div>
+    </div>
+  </div>
+
+  <dialog id="about" class="about" aria-labelledby="about-title">
+    <button id="btn-close-about" class="icon-btn about-close" aria-label="关闭">✕</button>
+    <p class="eyebrow">A TINY 3D POSTCARD</p>
+    <h2 id="about-title">鹈鹕骑行 <span>Pelican Ride</span></h2>
+    <p class="about-lead">一只戴着头盔的鹈鹕，一条被风吹起的围巾，一辆薄荷绿的自行车，和一片刚刚好的落日。</p>
+    <p>这里没有一张外部贴图，也没有模型文件 —— 天空、海浪、云、灯塔、棕榈、单车、鹈鹕的身体与羽毛，全部由代码在浏览器里实时构建。它会一直沿着海岸骑下去。</p>
+    <div class="about-grid">
+      <section>
+        <h3>操作</h3>
+        <ul>
+          <li><b>拖拽</b> 环视 / <b>滚轮</b> 缩放</li>
+          <li><b>空格</b> 暂停 · <b>H</b> 隐藏界面</li>
+          <li><b>S</b> 声音 · <b>P</b> 保存海报</li>
+          <li><b>点击鹈鹕</b> 会响铃</li>
+        </ul>
+      </section>
+      <section>
+        <h3>技术</h3>
+        <ul>
+          <li>Three.js r170，零外部资源</li>
+          <li>自定义天空 / 海面着色器</li>
+          <li>解析式两骨骼 IK 踩踏板</li>
+          <li>Web Audio 实时合成音景</li>
+        </ul>
+      </section>
+    </div>
+    <p class="about-credit">Built with DeepSeek Harness · Agent Teams<br />Three.js r170 · procedural everything</p>
+  </dialog>
+
+  <noscript><div class="noscript">这个页面需要 JavaScript 与 WebGL 才能运行。</div></noscript>
+  <script type="module" src="./js/scene.js"></script>
+</body>
+</html>
