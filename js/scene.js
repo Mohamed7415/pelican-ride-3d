@@ -890,9 +890,9 @@ function buildLighthouse() {
     side: THREE.DoubleSide,
     fog: false,
   });
-  const beamGeo = new THREE.ConeGeometry(1.15, 15, 20, 1, true);
+  const beamGeo = new THREE.ConeGeometry(1.0, 12, 20, 1, true);
   beamGeo.rotateX(-Math.PI / 2);
-  beamGeo.translate(0, 0, 7.5);
+  beamGeo.translate(0, 0, 6.0);
   const beamA = new THREE.Mesh(beamGeo, beamMat);
   beamGroup.add(beamA);
   g.add(beamGroup);
@@ -2298,7 +2298,8 @@ function updateEnvironment(t, dt) {
 
   // lighthouse
   beamGroup.rotation.y = t * 0.4;
-  beamMat.opacity = smoothstep(0.3, 0.9, n) * 0.12;
+  beamGroup.visible = Math.hypot(camera.position.x, camera.position.z) > 8.5;
+  beamMat.opacity = smoothstep(0.3, 0.9, n) * 0.09;
   lighthouse.lanternMat.emissiveIntensity = 0.18 + smoothstep(0.2, 0.9, n) * 1.6;
   lanternLight.intensity = smoothstep(0.3, 0.9, n) * 7.5;
   lighthouse.glow.material.opacity = smoothstep(0.3, 0.95, n) * 0.8;
@@ -2824,6 +2825,18 @@ async function boot() {
         } catch (e) { return 'unknown'; }
       })(),
     });
+
+    const hide = (Q.get('hide') || '').split(',').filter(Boolean);
+    for (const name of hide) {
+      if (name === 'clouds' && clouds) clouds.visible = false;
+      if (name === 'motes' && motePoints) motePoints.visible = false;
+      if (name === 'stars') { if (starDust) starDust.visible = false; if (starBright) starBright.visible = false; }
+      if (name === 'moon') { moonMesh.visible = false; moonGlow.visible = false; }
+      if (name === 'gulls') gulls.forEach((g) => (g.group.visible = false));
+      if (name === 'island' && islandGroup) islandGroup.visible = false;
+      if (name === 'rider' && rider) rider.root.visible = false;
+    }
+    if (hide.length) console.log('[pelican] hid ' + hide.join(','));
 
     console.log('[pelican] ready', api.info());
     clock = new THREE.Clock();
