@@ -1149,10 +1149,10 @@ function buildClouds() {
     });
     const spr = new THREE.Sprite(mat);
     const a = rng() * TAU;
-    const r = 150 + rng() * 180;
-    spr.position.set(Math.cos(a) * r, 22 + rng() * 34, Math.sin(a) * r);
+    const r = 190 + rng() * 210;
+    spr.position.set(Math.cos(a) * r, 30 + rng() * 34, Math.sin(a) * r);
     spr.userData.baseY = spr.position.y;
-    const w = 42 + rng() * 52;
+    const w = 34 + rng() * 38;
     spr.scale.set(w, w * (0.32 + rng() * 0.16), 1);
     spr.userData.parallax = 0.5 + rng() * 0.8;
     clouds.add(spr);
@@ -1287,7 +1287,7 @@ function buildMotes() {
         p.y += sin(uTime * 0.21 + aSeed * 12.0) * 0.38;
         p.z += cos(uTime * 0.27 + aSeed * 9.0) * 0.55;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = aSize * uPixelRatio * (13.0 / max(0.2, -mv.z));
+        gl_PointSize = min(aSize * uPixelRatio * (13.0 / max(0.2, -mv.z)), 34.0);
         gl_Position = projectionMatrix * mv;
         vSeed = aSeed;
       }
@@ -2255,7 +2255,7 @@ function updateEnvironment(t, dt) {
   const cloudTint = tmpCol.set(0xffd9c0).lerp(tmpCol2.set(0x2b3a68), ease);
   clouds.children.forEach((spr, i) => {
     spr.material.color.copy(cloudTint);
-    spr.material.opacity = lerp(0.36, 0.12, ease) * (0.75 + 0.25 * Math.sin(i * 2.3));
+    spr.material.opacity = lerp(0.34, 0.07, ease) * (0.75 + 0.25 * Math.sin(i * 2.3));
     spr.position.y = spr.userData.baseY + Math.sin(t * 0.55 + i * 1.7) * 0.45;
   });
 
