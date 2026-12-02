@@ -350,7 +350,7 @@ function loftGeometry(sections, radial = 12) {
  *  3. Renderer / scene / camera
  * ------------------------------------------------------------------------ */
 let renderer, scene, camera, composer, bloomPass, PostFX = null;
-let sky, skyU, ocean, oceanU, farSea, clouds, cloudMat, motePoints, moteU;
+let sky, skyU, ocean, oceanU, farSea, clouds, cloudMat, motePoints, moteU, starDust, starBright;
 let sunLight, moonLight, hemi, fillLight, sunTarget;
 let lighthouse, beamGroup, beamMat, lanternLight, moonMesh, moonGlow;
 let rider = null, rig = null, audio = null;
@@ -361,7 +361,7 @@ const WHEEL_R = 0.34;
 const BB = V3(0, 0.285, -0.02);
 const CRANK_R = 0.12;
 
-const sunDir = V3(0.904, 0.07, 0.427).normalize();
+const sunDir = V3(0.9998, 0.072, 0.0208).normalize();
 const moonDir = V3(0.949, 0.17, 0.315).normalize();
 
 let theta = 0.9;
@@ -428,7 +428,7 @@ function initRenderer() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 0.93;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   scene = new THREE.Scene();
@@ -442,7 +442,7 @@ function initRenderer() {
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(window.innerWidth, window.innerHeight);
     composer.addPass(new PostFX.RP(scene, camera));
-    bloomPass = new PostFX.UBP(new THREE.Vector2(1, 1), 0.5, 0.7, 0.85);
+    bloomPass = new PostFX.UBP(new THREE.Vector2(1, 1), 0.42, 0.55, 0.95);
     composer.addPass(bloomPass);
     composer.addPass(new PostFX.OP());
   }
@@ -494,16 +494,10 @@ function buildSky() {
 
         // sun disc + halo
         float sunDot = max(dot(d, uSunDir), 0.0);
-        col += uSunColor * pow(sunDot, 1600.0) * 3.4;
-        col += uSunColor * pow(sunDot, 90.0) * 0.20;
+        col += uSunColor * pow(sunDot, 1600.0) * 2.3;
+        col += uSunColor * pow(sunDot, 90.0) * 0.12;
         col += uSunColor * pow(sunDot, 8.0) * 0.09;
 
-        // stars
-        vec3 cell = floor(d * 240.0);
-        float r = hash31(cell);
-        float star = smoothstep(0.9962, 1.0, r) * smoothstep(0.015, 0.30, d.y);
-        float twinkle = 0.55 + 0.45 * sin(uTime * 2.1 + r * 160.0);
-        col += vec3(0.82, 0.88, 1.0) * star * twinkle * uNight * 2.8;
 
         // milky haze band
         float band = smoothstep(0.86, 1.0, abs(d.y - 0.16)) * 0.0;
@@ -521,6 +515,41 @@ function buildSky() {
   sky.frustumCulled = false;
   sky.renderOrder = -1000;
   scene.add(sky);
+}
+
+function buildStars() {
+  const dot = makeDotTexture();
+  const layer = (count, radius, color, size) => {
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const y = 0.02 + Math.abs(rng()) * 0.96;
+      const a = rng() * TAU;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      pos[i * 3] = Math.cos(a) * r * radius;
+      pos[i * 3 + 1] = y * radius;
+      pos[i * 3 + 2] = Math.sin(a) * r * radius;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: dot,
+      color,
+      size,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = -890;
+    scene.add(pts);
+    return pts;
+  };
+  starDust = layer(760, 845, 0xcfdcff, 2.0);
+  starBright = layer(130, 838, 0xffffff, 3.6);
 }
 
 function buildSunMoon() {
@@ -585,7 +614,7 @@ function buildOcean() {
     }
   `;
 
-  const geo = new THREE.PlaneGeometry(640, 640, 280, 280);
+  const geo = new THREE.PlaneGeometry(1000, 1000, 260, 260);
   geo.rotateX(-Math.PI / 2);
 
   const mat = new THREE.ShaderMaterial({
@@ -622,14 +651,17 @@ function buildOcean() {
 
         vec3 R = reflect(-V, n);
         float sunDot = max(dot(R, uSunDir), 0.0);
-        col += uSunColor * pow(sunDot, 900.0) * 2.0 * (1.0 - uNight * 0.7);
+        float glit = 0.55 + 0.45 * sin(vWorld.x * 2.3 + uTime * 1.7) * sin(vWorld.z * 1.9 - uTime * 1.3);
+        col += uSunColor * pow(sunDot, 900.0) * 2.0 * (1.0 - uNight * 0.7) * glit;
         col += uSunColor * pow(sunDot, 30.0) * 0.07;
         float moonDot = max(dot(R, uMoonDir), 0.0);
-        col += uMoonColor * pow(moonDot, 800.0) * 1.7 * uNight;
+        float mg = 0.6 + 0.4 * sin(vWorld.x * 3.1 - uTime * 0.9) * cos(vWorld.z * 2.7 + uTime * 1.1);
+        col += uMoonColor * pow(moonDot, 800.0) * 1.9 * uNight * mg;
         col += uMoonColor * pow(moonDot, 40.0) * 0.06 * uNight;
 
         float dist = length(vWorld.xz - cameraPosition.xz);
-        col = mix(col, uHorizon * 0.34, smoothstep(60.0, 420.0, dist) * 0.9);
+        col = mix(col, uHorizon * 0.45, smoothstep(70.0, 380.0, dist) * 0.8);
+        col = mix(col, uHorizon * 0.9, smoothstep(330.0, 520.0, dist) * 0.8);
         col *= mix(1.0, 0.42, uNight);
 
         gl_FragColor = vec4(col, 1.0);
@@ -656,6 +688,14 @@ function buildOcean() {
  *  6. Island, lighthouse, trees, props
  * ------------------------------------------------------------------------ */
 let islandGroup;
+const TINTS = [];
+function addTint(mat, day, night) {
+  mat.userData.dayColor = new THREE.Color(day);
+  mat.userData.nightColor = new THREE.Color(night);
+  mat.color.copy(mat.userData.dayColor);
+  TINTS.push(mat);
+  return mat;
+}
 
 function buildIsland() {
   islandGroup = new THREE.Group();
@@ -665,14 +705,14 @@ function buildIsland() {
   const grassTex = makeNoiseTexture('#8fbf74', '#74a35e', 0.12);
   grassTex.repeat.set(6, 6);
 
-  const matSand = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xffffff, roughness: 0.96, metalness: 0 });
-  const matGrass = new THREE.MeshStandardMaterial({ map: grassTex, color: 0xffffff, roughness: 0.94, metalness: 0 });
-  const matGrassSoft = new THREE.MeshStandardMaterial({ map: grassTex, color: 0xd8e8c0, roughness: 0.96 });
+  const matSand = addTint(new THREE.MeshStandardMaterial({ map: sandTex, color: 0xffffff, roughness: 0.96, metalness: 0 }), 0xfff6e6, 0x6f7268);
+  const matGrass = addTint(new THREE.MeshStandardMaterial({ map: grassTex, color: 0xffffff, roughness: 0.94, metalness: 0 }), 0xf4ffe6, 0x53655f);
+  const matGrassSoft = addTint(new THREE.MeshStandardMaterial({ map: grassTex, color: 0xd8e8c0, roughness: 0.96 }), 0xfff6dd, 0x69706a);
 
   // rocky skirt
   const skirt = new THREE.Mesh(
     new THREE.CylinderGeometry(6.45, 7.6, 3.6, 72, 1, false),
-    new THREE.MeshStandardMaterial({ color: 0x6f6353, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0x7d7060, roughness: 1 })
   );
   skirt.position.y = -1.85;
   islandGroup.add(skirt);
@@ -710,7 +750,7 @@ function buildIsland() {
   cobbleTex.repeat.set(9, 9);
   const track = new THREE.Mesh(
     new THREE.RingGeometry(2.62, 3.5, 110, 1),
-    new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.92, metalness: 0.02 })
+    addTint(new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.92, metalness: 0.02 }), 0xfff3e2, 0x71746c)
   );
   track.rotation.x = -Math.PI / 2;
   track.position.y = 0.02;
@@ -730,8 +770,8 @@ function buildIsland() {
 
   // foam line where the island meets the sea
   const foam = new THREE.Mesh(
-    new THREE.RingGeometry(6.42, 7.15, 90),
-    new THREE.MeshBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.RingGeometry(6.48, 6.95, 90),
+    new THREE.MeshBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })
   );
   foam.rotation.x = -Math.PI / 2;
   foam.position.y = -0.58;
@@ -850,16 +890,11 @@ function buildLighthouse() {
     side: THREE.DoubleSide,
     fog: false,
   });
-  const beamGeo = new THREE.ConeGeometry(1.0, 13, 18, 1, true);
-  for (const sign of [1, -1]) {
-    const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.rotation.z = sign * Math.PI / 2;
-    beam.position.x = sign * 6.5;
-    // cone apex at lantern: rotate then shift half length
-    beam.rotation.z = sign > 0 ? -Math.PI / 2 : Math.PI / 2;
-    beam.position.x = sign * 6.5;
-    beamGroup.add(beam);
-  }
+  const beamGeo = new THREE.ConeGeometry(1.15, 15, 20, 1, true);
+  beamGeo.rotateX(-Math.PI / 2);
+  beamGeo.translate(0, 0, 7.5);
+  const beamA = new THREE.Mesh(beamGeo, beamMat);
+  beamGroup.add(beamA);
   g.add(beamGroup);
 
   lanternLight = new THREE.PointLight(0xffd9a0, 0, 14, 2);
@@ -882,13 +917,13 @@ function buildLighthouse() {
 
 let palmLeaves = [];
 function buildPalms() {
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8b6a46, roughness: 0.95 });
-  const leafMat = new THREE.MeshStandardMaterial({
+  const trunkMat = addTint(new THREE.MeshStandardMaterial({ color: 0x8b6a46, roughness: 0.95 }), 0x8b6a46, 0x4e5856);
+  const leafMat = addTint(new THREE.MeshStandardMaterial({
     color: 0x5f9a55,
     roughness: 0.85,
     side: THREE.DoubleSide,
     flatShading: true,
-  });
+  }), 0x5f9a55, 0x41514e);
   const leafGeo = (() => {
     const segs = 7;
     const len = 1.05;
@@ -935,10 +970,10 @@ function buildPalms() {
     g.add(trunk);
 
     const top = curve.getPoint(1);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       const leaf = new THREE.Mesh(leafGeo, leafMat);
       leaf.position.copy(top);
-      leaf.rotation.set(0, (i / 7) * TAU + rng() * 0.3, 0.32 + rng() * 0.18);
+      leaf.rotation.set(0, (i / 9) * TAU + rng() * 0.28, 0.28 + rng() * 0.2);
       leaf.scale.setScalar(0.85 + rng() * 0.3);
       leaf.castShadow = true;
       g.add(leaf);
@@ -956,8 +991,8 @@ function buildPalms() {
 }
 
 function buildRocks() {
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8375, roughness: 0.94, flatShading: true });
-  const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x746b60, roughness: 0.96, flatShading: true });
+  const rockMat = addTint(new THREE.MeshStandardMaterial({ color: 0x8d8375, roughness: 0.94, flatShading: true }), 0x8d8375, 0x565d5e);
+  const rockMat2 = addTint(new THREE.MeshStandardMaterial({ color: 0x746b60, roughness: 0.96, flatShading: true }), 0x746b60, 0x4a5152);
   for (let i = 0; i < 14; i++) {
     const a = rng() * TAU;
     const r = 6.1 + rng() * 0.85;
@@ -1032,7 +1067,7 @@ function buildBeachProps() {
     g.add(canopy);
   }
   // towels
-  for (const [a, r, c, rot] of [[3.2, 5.4, 0x2a9d8f, 0.4], [6.15, 5.5, 0xff7a55, -0.3]]) {
+  for (const [a, r, c, rot] of [[3.2, 5.95, 0x2a9d8f, 0.4], [6.15, 5.9, 0xff7a55, -0.3]]) {
     const towel = new THREE.Mesh(
       new THREE.PlaneGeometry(0.62, 1.05),
       new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.DoubleSide })
@@ -1103,20 +1138,21 @@ function buildGrassTufts() {
 function buildClouds() {
   clouds = new THREE.Group();
   const tex = makeCloudTexture();
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 9; i++) {
     const mat = new THREE.SpriteMaterial({
       map: tex,
       color: 0xffffff,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.36,
       depthWrite: false,
       fog: false,
     });
     const spr = new THREE.Sprite(mat);
     const a = rng() * TAU;
-    const r = 120 + rng() * 170;
-    spr.position.set(Math.cos(a) * r, 9 + rng() * 26, Math.sin(a) * r);
-    const w = 60 + rng() * 95;
+    const r = 150 + rng() * 180;
+    spr.position.set(Math.cos(a) * r, 22 + rng() * 34, Math.sin(a) * r);
+    spr.userData.baseY = spr.position.y;
+    const w = 42 + rng() * 52;
     spr.scale.set(w, w * (0.32 + rng() * 0.16), 1);
     spr.userData.parallax = 0.5 + rng() * 0.8;
     clouds.add(spr);
@@ -1321,7 +1357,7 @@ function buildBicycle() {
     leather: new THREE.MeshStandardMaterial({ color: PAL.woodDeep, roughness: 0.68 }),
     wicker: new THREE.MeshStandardMaterial({ color: PAL.wood, roughness: 0.86, side: THREE.DoubleSide }),
     gold: new THREE.MeshStandardMaterial({ color: PAL.gold, metalness: 1, roughness: 0.24 }),
-    cream: new THREE.MeshPhysicalMaterial({ color: PAL.cream, roughness: 0.62, sheen: 0.6, sheenColor: new THREE.Color(0xffe9c0), clearcoat: 0.2 }),
+    cream: new THREE.MeshPhysicalMaterial({ color: PAL.cream, roughness: 0.72, sheen: 0.5, sheenColor: new THREE.Color(0xffe9c0), clearcoat: 0.08 }),
     creamSoft: new THREE.MeshStandardMaterial({ color: PAL.creamDeep, roughness: 0.78 }),
     beak: new THREE.MeshStandardMaterial({ color: PAL.beak, roughness: 0.55 }),
     beakTip: new THREE.MeshStandardMaterial({ color: PAL.beakTip, roughness: 0.5 }),
@@ -1513,9 +1549,18 @@ function buildBicycle() {
   lens.position.z = 0.03;
   rod(V3(0, 0.55, 0.52), V3(0, 0.615, 0.735), 0.009, M.metal, group);
   headlamp.add(lens);
-  const headlight = new THREE.PointLight(0xffd9a0, 0, 9, 2);
-  headlight.position.set(0, 0.62, 0.95);
+  const headlight = new THREE.PointLight(0xffd9a0, 0, 4, 2);
+  headlight.position.set(0, 0.62, 0.85);
   group.add(headlight);
+
+  // real beam that paints a pool of light on the road ahead
+  const spot = new THREE.SpotLight(0xffd6a0, 0, 18, 0.52, 0.75, 1.15);
+  spot.position.set(0, 0.63, 0.79);
+  const spotTarget = new THREE.Object3D();
+  spotTarget.position.set(0, 0.0, 5.2);
+  group.add(spotTarget);
+  spot.target = spotTarget;
+  group.add(spot);
 
   /* --- tail light --- */
   const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), M.redGlow);
@@ -1530,7 +1575,7 @@ function buildBicycle() {
     }
   });
 
-  return { group, wheels, crank, pedals, bell, headlight, lens, tailLight, bar, barCurve };
+  return { group, wheels, crank, pedals, bell, headlight, spot, lens, tailLight, bar, barCurve };
 }
 
 function buildWheel() {
@@ -1954,7 +1999,8 @@ function updateRider(t, dt) {
   // helmet + head follow (already children of head)
   // bell / lights response
   const nightAmt = smoothstep(0.22, 0.85, state.night);
-  rider.bike.headlight.intensity = nightAmt * 1.25;
+  rider.bike.headlight.intensity = nightAmt * 0.85;
+  rider.bike.spot.intensity = nightAmt * 9.0;
   rider.bike.lens.material.emissiveIntensity = 0.2 + nightAmt * 2.2;
   rider.bike.tailLight.material.emissiveIntensity = 0.3 + nightAmt * 2.4;
 
@@ -2009,7 +2055,7 @@ class CameraRig {
   constructor(cam) {
     this.camera = cam;
     this.mode = state.mode;
-    this.spin = 4.27;
+    this.spin = 4.69;
     this.az = 0.62;
     this.polar = 1.34;
     this.dist = 4.3;
@@ -2068,10 +2114,10 @@ class CameraRig {
     let tgt = V3(rp.x, 1.0, rp.z);
 
     if (this.mode === 'orbit') {
-      tgt = V3(0, 0.9, 0);
+      tgt = V3(0, 1.05, 0);
       dAz = this.spin;
-      dPolar = 1.16;
-      dDist = 11.2;
+      dPolar = 1.27;
+      dDist = 13.0;
     } else if (this.mode === 'chase') {
       dAz = Math.PI + yaw;
       dPolar = 1.32;
@@ -2108,7 +2154,12 @@ class CameraRig {
 
     dAz += this.userAz;
     dPolar = clamp(dPolar + this.userPolar, 0.32, 1.53);
-    dDist = clamp(dDist * this.userZoom, 1.8, 24);
+    const asp = this.camera.aspect || 1.6;
+    if (asp < 1.0) {
+      const boost = clamp(1.06 / asp, 1, 1.62);
+      dDist *= this.mode === 'orbit' ? Math.min(boost, 1.22) : boost;
+    }
+    dDist = clamp(dDist * this.userZoom, 1.8, 26);
 
     const k = this.dragging ? 24 : 3.0;
     this.az = dampAngle(this.az, dAz, k, dt);
@@ -2173,12 +2224,12 @@ function updateEnvironment(t, dt) {
   oceanU.uNight.value = ease;
   oceanU.uAmp.value = 0.62 + Math.sin(t * 0.2) * 0.05;
 
-  farSea.material.color.copy(oceanU.uHorizon.value).multiplyScalar(0.6);
+  farSea.material.color.copy(oceanU.uHorizon.value).multiplyScalar(0.9);
 
   // fog + exposure
   scene.fog.color.copy(skyU.uHorizon.value).multiplyScalar(0.55);
   scene.fog.density = lerp(0.007, 0.0095, ease);
-  renderer.toneMappingExposure = lerp(0.98, 1.3, ease);
+  renderer.toneMappingExposure = lerp(0.93, 1.22, ease);
 
   // lights
   hemi.intensity = lerp(0.76, 0.42, ease);
@@ -2204,14 +2255,25 @@ function updateEnvironment(t, dt) {
   const cloudTint = tmpCol.set(0xffd9c0).lerp(tmpCol2.set(0x2b3a68), ease);
   clouds.children.forEach((spr, i) => {
     spr.material.color.copy(cloudTint);
-    spr.material.opacity = lerp(0.4, 0.16, ease) * (0.75 + 0.25 * Math.sin(i * 2.3));
-    spr.position.y += Math.sin(t * 0.05 + i) * 0.002;
+    spr.material.opacity = lerp(0.36, 0.12, ease) * (0.75 + 0.25 * Math.sin(i * 2.3));
+    spr.position.y = spr.userData.baseY + Math.sin(t * 0.55 + i * 1.7) * 0.45;
   });
 
+  // time-of-day material tinting
+  for (let i = 0; i < TINTS.length; i++) {
+    const m = TINTS[i];
+    m.color.copy(m.userData.dayColor).lerp(m.userData.nightColor, ease);
+  }
+
+  // stars
+  if (starDust) starDust.material.opacity = ease * (0.6 + 0.12 * Math.sin(t * 0.7));
+  if (starBright) starBright.material.opacity = ease * 0.95;
+  if (moteU) {
   // motes
   moteU.uTime.value = t;
   moteU.uNight.value = ease;
   moteU.uPixelRatio.value = renderer.getPixelRatio();
+  }
 
   // gulls
   for (const b of gulls) {
@@ -2235,8 +2297,8 @@ function updateEnvironment(t, dt) {
   }
 
   // lighthouse
-  beamGroup.rotation.y = t * 0.55;
-  beamMat.opacity = smoothstep(0.25, 0.85, n) * 0.2;
+  beamGroup.rotation.y = t * 0.4;
+  beamMat.opacity = smoothstep(0.3, 0.9, n) * 0.12;
   lighthouse.lanternMat.emissiveIntensity = 0.18 + smoothstep(0.2, 0.9, n) * 1.6;
   lanternLight.intensity = smoothstep(0.3, 0.9, n) * 7.5;
   lighthouse.glow.material.opacity = smoothstep(0.3, 0.95, n) * 0.8;
@@ -2251,6 +2313,7 @@ function renderFrame() {
   if (composer && state.bloom) composer.render();
   else renderer.render(scene, camera);
   if (bloomPass) bloomPass.enabled = state.bloom;
+  if (starDust) { starDust.material.size = 2.0 * renderer.getPixelRatio(); starBright.material.size = 3.6 * renderer.getPixelRatio(); }
 }
 
 function animate() {
@@ -2664,6 +2727,7 @@ async function boot() {
     setProgress(18, '正在铺好海面…');
     await nextFrame();
     buildSky();
+    buildStars();
     buildSunMoon();
     buildOcean();
     buildLights();
@@ -2700,6 +2764,7 @@ async function boot() {
     setNight(state.night);
     setPaused(state.paused);
     setUI(state.ui);
+    if (!state.ui) document.body.classList.add('capture-mode');
     for (const b of els.modeBtns) {
       const on = b.dataset.mode === state.mode;
       b.classList.toggle('active', on);

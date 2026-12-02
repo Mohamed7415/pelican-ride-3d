@@ -189,6 +189,7 @@ body {
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  width: max-content;
   max-width: calc(100vw - 32px);
   flex-wrap: wrap;
   justify-content: center;
@@ -225,7 +226,7 @@ input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   width: 92px;
-  height: 22px;
+  height: 40px;
   background: transparent;
   cursor: pointer;
   margin: 0;
@@ -272,7 +273,8 @@ input[type="range"]::-moz-range-thumb {
   font-family: inherit;
   font-size: 11.5px;
   letter-spacing: 0.06em;
-  padding: 7px 12px;
+  padding: 8px 12px;
+  min-height: 40px;
   border-radius: 10px;
   cursor: pointer;
   white-space: nowrap;
@@ -286,7 +288,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .dock-actions { display: flex; gap: 7px; }
-.dock-actions .icon-btn { width: 36px; height: 36px; border-radius: 11px; }
+.dock-actions .icon-btn { width: 40px; height: 40px; border-radius: 11px; }
 .dock-actions .icon-btn svg { width: 17px; height: 17px; }
 #btn-sound .wave { opacity: 0; transition: opacity 0.25s; }
 #btn-sound[aria-pressed="true"] .wave { opacity: 1; }
@@ -294,7 +296,7 @@ input[type="range"]::-moz-range-thumb {
 /* ---------- hint / toast ---------- */
 .hint {
   left: 50%;
-  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 82px);
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 122px);
   transform: translateX(-50%);
   font-size: 10.5px;
   letter-spacing: 0.16em;
@@ -413,6 +415,7 @@ body.loaded .loader { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 .ui-restore:hover { opacity: 1; }
 body.ui-hidden .ui-restore { display: grid; }
+body.capture-mode .ui-restore { display: none !important; }
 body.ui-hidden .hud,
 body.ui-hidden .toast { opacity: 0 !important; pointer-events: none !important; transform: translate(-50%, 6px); }
 body.ui-hidden .hud-top { transform: translateY(-8px); }
@@ -558,6 +561,7 @@ button:focus:not(:focus-visible) { outline: none; }
     left: 10px; right: 10px;
     bottom: max(10px, env(safe-area-inset-bottom));
     transform: none;
+    width: auto;
     max-width: none;
     justify-content: center;
     gap: 7px;
